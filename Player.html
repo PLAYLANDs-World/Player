@@ -1,0 +1,250 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Glass Video Player</title>
+    <style>
+        /* Scoped CSS */
+        body { margin: 0; padding: 0; background: transparent; overflow: hidden; display: flex; justify-content: center; align-items: center; height: 100vh; }
+        
+        .custom-glass-player {
+            position: relative;
+            width: 100%;
+            height: 100%; /* Take up full iframe height */
+            border-radius: 16px; /* You can set this to 0 if you want the iframe itself to handle border-radius */
+            overflow: hidden;
+            background: #000;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.4);
+            user-select: none;
+            -webkit-user-select: none;
+            font-family: system-ui, -apple-system, sans-serif;
+        }
+
+        .custom-glass-player:fullscreen {
+            border-radius: 0;
+            max-width: none;
+        }
+
+        .custom-glass-player * { box-sizing: border-box; margin: 0; padding: 0; }
+
+        .custom-glass-player video {
+            width: 100%; height: 100%; object-fit: contain; cursor: pointer; display: block; -webkit-touch-callout: none; transition: object-fit 0.3s ease;
+        }
+
+        /* Center Play / Pause Button */
+        .custom-glass-player .center-play-pause {
+            position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%) scale(1); width: 72px; height: 72px; background: rgba(255, 255, 255, 0.15); backdrop-filter: blur(16px); -webkit-backdrop-filter: blur(16px); border: 1px solid rgba(255, 255, 255, 0.2); border-radius: 50%; display: flex; justify-content: center; align-items: center; color: #fff; cursor: pointer; z-index: 10; transition: opacity 0.3s ease, transform 0.3s ease; box-shadow: 0 10px 30px rgba(0,0,0,0.3);
+        }
+        .custom-glass-player .center-play-pause:hover { background: rgba(255, 255, 255, 0.25); transform: translate(-50%, -50%) scale(1.05); }
+        .custom-glass-player .center-play-pause svg { width: 36px; height: 36px; fill: currentColor; margin-left: 4px; }
+        .custom-glass-player.is-playing .center-play-pause { opacity: 0; transform: translate(-50%, -50%) scale(1.3); pointer-events: none; }
+
+        /* Liquid Matte Glass UI */
+        .custom-glass-player .glass-controls {
+            position: absolute; bottom: 15px; left: 50%; transform: translateX(-50%); width: 96%; padding: 12px 16px; display: flex; align-items: center; gap: 12px; background: rgba(255, 255, 255, 0.08); backdrop-filter: blur(20px) saturate(180%); -webkit-backdrop-filter: blur(20px) saturate(180%); border: 1px solid rgba(255, 255, 255, 0.1); border-radius: 12px; box-shadow: 0 4px 24px rgba(0, 0, 0, 0.2); transition: opacity 0.3s ease, transform 0.3s ease; z-index: 10; 
+        }
+        .custom-glass-player.inactive .glass-controls { opacity: 0; transform: translate(-50%, 10px); pointer-events: none; }
+        .custom-glass-player .icon-btn { background: rgba(255, 255, 255, 0.15); border: none; color: #fff; cursor: pointer; width: 36px; height: 36px; border-radius: 50%; display: flex; justify-content: center; align-items: center; transition: background 0.2s; flex-shrink: 0; }
+        .custom-glass-player .icon-btn:hover { background: rgba(255, 255, 255, 0.25); }
+        .custom-glass-player .icon-btn svg { width: 18px; height: 18px; fill: currentColor; }
+
+        .custom-glass-player .progress-container { flex-grow: 1; height: 5px; background: rgba(255, 255, 255, 0.2); border-radius: 10px; cursor: pointer; position: relative; overflow: hidden; transition: height 0.2s ease; }
+        .custom-glass-player .progress-container:hover { height: 8px; }
+        .custom-glass-player .progress-bar { height: 100%; background: #fff; width: 0%; border-radius: 10px; box-shadow: 0 0 10px rgba(255,255,255,0.5); pointer-events: none; }
+        .custom-glass-player .time { color: #fff; font-size: 13px; font-weight: 500; letter-spacing: 0.3px; text-shadow: 0 1px 3px rgba(0,0,0,0.6); white-space: nowrap; }
+
+        .custom-glass-player .speed-dropdown { background: transparent; color: #fff; border: 1px solid rgba(255, 255, 255, 0.2); border-radius: 8px; padding: 4px 8px; font-size: 13px; font-weight: 600; cursor: pointer; outline: none; appearance: none; text-align: center; transition: background 0.2s; }
+        .custom-glass-player .speed-dropdown:hover { background: rgba(255, 255, 255, 0.1); }
+        .custom-glass-player .speed-dropdown option { background: #1e1e2f; color: #fff; }
+
+        /* Notifications & Skips */
+        .custom-glass-player .center-toast { position: absolute; top: 20px; left: 50%; transform: translateX(-50%); background: rgba(0, 0, 0, 0.6); backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px); border: 1px solid rgba(255, 255, 255, 0.1); color: #fff; padding: 8px 16px; border-radius: 30px; font-weight: 600; font-size: 13px; display: flex; align-items: center; gap: 6px; opacity: 0; transition: opacity 0.2s ease; pointer-events: none; z-index: 5; }
+        .custom-glass-player .center-toast svg { width: 16px; height: 16px; fill: currentColor; }
+        .custom-glass-player .center-toast.active { opacity: 1; }
+
+        .custom-glass-player .skip-anim { position: absolute; top: 50%; transform: translateY(-50%); color: white; background: rgba(255, 255, 255, 0.1); backdrop-filter: blur(12px); border: 1px solid rgba(255, 255, 255, 0.1); padding: 16px; border-radius: 50%; display: flex; justify-content: center; align-items: center; opacity: 0; pointer-events: none; z-index: 5; }
+        .custom-glass-player .skip-anim svg { width: 24px; height: 24px; fill: currentColor; }
+        .custom-glass-player .skip-left { left: 15%; }
+        .custom-glass-player .skip-right { right: 15%; }
+
+        @keyframes wpSkipFade { 0% { opacity: 1; transform: translateY(-50%) scale(0.9); } 100% { opacity: 0; transform: translateY(-50%) scale(1.4); } }
+        .custom-glass-player .animate-skip { animation: wpSkipFade 0.6s ease-out; }
+    </style>
+</head>
+<body>
+
+<div class="custom-glass-player" id="wpGlassPlayer">
+    <video class="wp-video-el" src="" playsinline oncontextmenu="return false;"></video>
+    
+    <div class="center-play-pause"><svg viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg></div>
+    <div class="center-toast speed-indicator"><svg viewBox="0 0 24 24"><path d="M4 18l8.5-6L4 6v12zm9-12v12l8.5-6L13 6z"/></svg>2x Speed</div>
+    <div class="center-toast resize-toast">Best Fit</div>
+    
+    <div class="skip-anim skip-left"><svg viewBox="0 0 24 24"><path d="M11 18V6l-8.5 6 8.5 6zm.5-6l8.5 6V6l-8.5 6z"/></svg></div>
+    <div class="skip-anim skip-right"><svg viewBox="0 0 24 24"><path d="M4 18l8.5-6L4 6v12zm9-12v12l8.5-6L13 6z"/></svg></div>
+
+    <div class="glass-controls">
+        <button class="icon-btn play-btn" title="Play / Pause"><svg class="icon-play" viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg></button>
+        <div class="progress-container"><div class="progress-bar"></div></div>
+        <div class="time">0:00 / 0:00</div>
+        <select class="speed-dropdown" title="Playback Speed">
+            <option value="0.5">0.5x</option><option value="1" selected>1x</option><option value="1.5">1.5x</option><option value="2">2x</option><option value="2.5">2.5x</option><option value="3">3x</option>
+        </select>
+        <button class="icon-btn resize-btn" title="Change Aspect Ratio (Fit/Crop)"><svg viewBox="0 0 24 24"><path d="M19 12h-2v3h-3v2h5v-5zM7 9h3V7H5v5h2V9zm14-6H3c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h18c1.1 0 2-.9 2-2V5c0-1.1-.9-2-2-2zm0 16.01H3V4.99h18v14.02z"/></svg></button>
+        <button class="icon-btn fullscreen-btn" title="Fullscreen"><svg viewBox="0 0 24 24"><path d="M7 14H5v5h5v-2H7v-3zm-2-4h2V7h3V5H5v5zm12 7h-3v2h5v-5h-2v3zM14 5v2h3v3h2V5h-5z"/></svg></button>
+    </div>
+</div>
+
+<script>
+    (function() {
+        const player = document.getElementById('wpGlassPlayer');
+        const video = player.querySelector('.wp-video-el');
+        
+        // --- NEW IFRAME URL LOGIC ---
+        // This grabs the ?v=VIDEO_LINK from the iframe URL
+        const urlParams = new URLSearchParams(window.location.search);
+        const videoSrc = urlParams.get('v');
+        if (videoSrc) {
+            video.src = decodeURIComponent(videoSrc);
+        } else {
+            console.error("No video source provided in the URL.");
+        }
+        // ----------------------------
+
+        const playBtn = player.querySelector('.play-btn');
+        const centerPlayBtn = player.querySelector('.center-play-pause');
+        const fullscreenBtn = player.querySelector('.fullscreen-btn');
+        const resizeBtn = player.querySelector('.resize-btn');
+        const speedDropdown = player.querySelector('.speed-dropdown');
+        const progressBar = player.querySelector('.progress-bar');
+        const progressContainer = player.querySelector('.progress-container');
+        const timeDisplay = player.querySelector('.time');
+        const speedIndicator = player.querySelector('.speed-indicator');
+        const resizeToast = player.querySelector('.resize-toast');
+        const skipLeft = player.querySelector('.skip-left');
+        const skipRight = player.querySelector('.skip-right');
+
+        const svgPlay = `<svg viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg>`;
+        const svgPause = `<svg viewBox="0 0 24 24"><path d="M6 19h4V5H6v14zm8-14v14h4V5h-4z"/></svg>`;
+        const svgFullscreen = `<svg viewBox="0 0 24 24"><path d="M7 14H5v5h5v-2H7v-3zm-2-4h2V7h3V5H5v5zm12 7h-3v2h5v-5h-2v3zM14 5v2h3v3h2V5h-5z"/></svg>`;
+        const svgExitFullscreen = `<svg viewBox="0 0 24 24"><path d="M5 16h3v3h2v-5H5v2zm3-8H5v2h5V5H8v3zm6 11h2v-3h3v-2h-5v5zm2-11V5h-2v5h5V8h-3z"/></svg>`;
+
+        let baseSpeed = 1.0; 
+        let clickTimer = null; let pressTimer = null; let isLongPress = false;
+        
+        const resizeModes = ['contain', 'cover', 'fill'];
+        const resizeLabels = ['Best Fit', 'Crop / Cut', 'Stretch'];
+        let currentResizeIndex = 0; let toastTimeout = null;
+
+        resizeBtn.addEventListener('click', () => {
+            currentResizeIndex = (currentResizeIndex + 1) % resizeModes.length;
+            video.style.objectFit = resizeModes[currentResizeIndex];
+            resizeToast.textContent = resizeLabels[currentResizeIndex];
+            resizeToast.classList.add('active');
+            clearTimeout(toastTimeout);
+            toastTimeout = setTimeout(() => resizeToast.classList.remove('active'), 1500);
+        });
+
+        function togglePlay() { video.paused ? video.play() : video.pause(); }
+        playBtn.addEventListener('click', togglePlay);
+        centerPlayBtn.addEventListener('click', togglePlay);
+
+        video.addEventListener('play', () => {
+            player.classList.add('is-playing');
+            playBtn.innerHTML = svgPause; centerPlayBtn.innerHTML = svgPause;
+            centerPlayBtn.querySelector('svg').style.marginLeft = "0"; 
+            resetHideTimeout();
+        });
+
+        video.addEventListener('pause', () => {
+            player.classList.remove('is-playing'); player.classList.remove('inactive');
+            playBtn.innerHTML = svgPlay; centerPlayBtn.innerHTML = svgPlay;
+            centerPlayBtn.querySelector('svg').style.marginLeft = "4px"; 
+        });
+
+        // Updated Fullscreen logic for Iframes
+        function toggleFullScreen() {
+            if (!document.fullscreenElement) {
+                if (player.requestFullscreen) player.requestFullscreen();
+                else if (player.webkitRequestFullscreen) player.webkitRequestFullscreen();
+            } else {
+                if (document.exitFullscreen) document.exitFullscreen();
+                else if (document.webkitExitFullscreen) document.webkitExitFullscreen();
+            }
+        }
+        fullscreenBtn.addEventListener('click', toggleFullScreen);
+
+        document.addEventListener('fullscreenchange', () => {
+            fullscreenBtn.innerHTML = document.fullscreenElement ? svgExitFullscreen : svgFullscreen;
+        });
+
+        speedDropdown.addEventListener('change', (e) => {
+            baseSpeed = parseFloat(e.target.value); video.playbackRate = baseSpeed;
+        });
+
+        function formatTime(seconds) {
+            const h = Math.floor(seconds / 3600); const m = Math.floor((seconds % 3600) / 60); const s = Math.floor(seconds % 60);
+            if (h > 0) return `${h}:${m.toString().padStart(2, '0')}:${s.toString().padStart(2, '0')}`;
+            return `${m}:${s.toString().padStart(2, '0')}`;
+        }
+
+        video.addEventListener('timeupdate', () => {
+            progressBar.style.width = `${(video.currentTime / video.duration) * 100}%`;
+            timeDisplay.textContent = `${formatTime(video.currentTime)} / ${formatTime(video.duration || 0)}`;
+        });
+
+        progressContainer.addEventListener('click', (e) => {
+            const rect = progressContainer.getBoundingClientRect();
+            video.currentTime = ((e.clientX - rect.left) / rect.width) * video.duration;
+        });
+
+        function triggerSkipAnimation(element) {
+            element.classList.remove('animate-skip'); void element.offsetWidth; element.classList.add('animate-skip');
+        }
+
+        function handlePressStart(e) {
+            if(e.target.closest('.glass-controls') || e.target.closest('.center-play-pause')) return;
+            isLongPress = false;
+            pressTimer = setTimeout(() => {
+                isLongPress = true; video.playbackRate = 2.0; speedIndicator.classList.add('active');
+                if(video.paused) video.play();
+            }, 500); 
+        }
+
+        function handlePressEnd() {
+            clearTimeout(pressTimer);
+            if (isLongPress) {
+                video.playbackRate = baseSpeed; speedIndicator.classList.remove('active');
+                setTimeout(() => { isLongPress = false; }, 100); 
+            }
+        }
+
+        video.addEventListener('click', (e) => {
+            if(isLongPress) return;
+            if (clickTimer == null) {
+                clickTimer = setTimeout(() => { clickTimer = null; resetHideTimeout(); }, 250);
+            } else {
+                clearTimeout(clickTimer); clickTimer = null;
+                const rect = player.getBoundingClientRect();
+                if ((e.clientX - rect.left) > rect.width / 2) {
+                    video.currentTime = Math.min(video.currentTime + 10, video.duration); triggerSkipAnimation(skipRight);
+                } else {
+                    video.currentTime = Math.max(video.currentTime - 10, 0); triggerSkipAnimation(skipLeft);
+                }
+            }
+        });
+
+        video.addEventListener('mousedown', handlePressStart); video.addEventListener('mouseup', handlePressEnd); video.addEventListener('mouseleave', handlePressEnd);
+        video.addEventListener('touchstart', handlePressStart); video.addEventListener('touchend', handlePressEnd); video.addEventListener('touchcancel', handlePressEnd);
+
+        let hideTimeout;
+        function resetHideTimeout() {
+            player.classList.remove('inactive'); clearTimeout(hideTimeout);
+            hideTimeout = setTimeout(() => { if (!video.paused) player.classList.add('inactive'); }, 2500);
+        }
+        player.addEventListener('mousemove', resetHideTimeout); player.addEventListener('touchstart', resetHideTimeout);
+    })();
+</script>
+</body>
+</html>
